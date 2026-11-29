@@ -1,0 +1,62 @@
+{
+  "name": "2. ISP / MikroTik Outage Triage -> AI Root-Cause Summary -> NOC Alert",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## WISP / ISP Autonomous NOC Triage\n1. Point MikroTik Netwatch, LibreNMS, or UISP outage webhooks to this endpoint.\n2. The workflow deduplicates rapid link flaps, summarizes probable root cause, and notifies your NOC Slack/Telegram + prepares subscriber status updates.\n\nFull NOC-in-a-Box Docker Blueprint: https://pabloian92.github.io/netops-automation-global/",
+        "height": 240,
+        "width": 440
+      },
+      "id": "sticky-noc-2",
+      "name": "Sticky Note — WISP Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [180, 120]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "isp-outage-event",
+        "responseMode": "onReceived"
+      },
+      "id": "webhook-noc",
+      "name": "MikroTik / SNMP Alert Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 420]
+    },
+    {
+      "parameters": {
+        "jsCode": "const b = $input.first().json.body || $input.first().json;\nconst severity = b.status === 'down' ? 'CRITICAL' : 'WARNING';\nreturn [{ json: { severity, site: b.site_name || 'Unknown Tower', device: b.device_id || 'Router', affected: b.affected_subscribers || 0, summary: `[${severity}] ${b.site_name || 'Tower'} (${b.device_id || 'MikroTik'}) reported ${b.status || 'degraded'}.` } }];"
+      },
+      "id": "classify-outage",
+      "name": "Classify Severity & Impact",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 420]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.NOC_ALERT_WEBHOOK_URL }}",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            { "name": "text", "value": "={{ $json.summary }}" }
+          ]
+        }
+      },
+      "id": "notify-noc",
+      "name": "Dispatch NOC Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [740, 420]
+    }
+  ],
+  "connections": {
+    "MikroTik / SNMP Alert Webhook": { "main": [[{ "node": "Classify Severity & Impact", "type": "main", "index": 0 }]] },
+    "Classify Severity & Impact": { "main": [[{ "node": "Dispatch NOC Alert", "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" }
+}

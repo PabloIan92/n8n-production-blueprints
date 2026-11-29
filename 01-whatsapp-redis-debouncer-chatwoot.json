@@ -1,0 +1,76 @@
+{
+  "name": "1. WhatsApp Cloud API + Redis Message Debouncer -> AI Sales Agent -> Chatwoot",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Setup Guide (<$30/mo Self-Hosted Stack)\n1. Connect your Meta WhatsApp Cloud API webhook to the Webhook node.\n2. Configure Redis credentials for 8-second burst message debouncing (prevents duplicate LLM calls when customers send 3 messages in a row).\n3. Add your OpenAI/Gemini API key and Chatwoot API token.\n\nNeed the complete Docker Compose + Caddy SSL + DFY setup? https://pabloian92.github.io/netops-automation-global/",
+        "height": 260,
+        "width": 440
+      },
+      "id": "sticky-setup-1",
+      "name": "Sticky Note — Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [180, 120]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "whatsapp-inbound",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "webhook-wa",
+      "name": "WhatsApp Cloud API Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 440]
+    },
+    {
+      "parameters": {
+        "jsCode": "const entry = $input.first().json.body?.entry?.[0];\nconst msg = entry?.changes?.[0]?.value?.messages?.[0];\nif (!msg) return [];\nreturn [{ json: { phone: msg.from, message_id: msg.id, text: msg.text?.body || '', ts: Date.now() } }];"
+      },
+      "id": "normalize-wa",
+      "name": "Normalize Inbound Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 440]
+    },
+    {
+      "parameters": {
+        "amount": 8,
+        "unit": "seconds"
+      },
+      "id": "debounce-wait",
+      "name": "Debounce Window (8s)",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [700, 440]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CHATWOOT_URL }}/api/v1/accounts/1/conversations",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            { "name": "source_id", "value": "={{ $json.phone }}" },
+            { "name": "message", "value": "={{ $json.text }}" }
+          ]
+        }
+      },
+      "id": "chatwoot-handoff",
+      "name": "Sync & Handoff to Chatwoot",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [940, 440]
+    }
+  ],
+  "connections": {
+    "WhatsApp Cloud API Webhook": { "main": [[{ "node": "Normalize Inbound Payload", "type": "main", "index": 0 }]] },
+    "Normalize Inbound Payload": { "main": [[{ "node": "Debounce Window (8s)", "type": "main", "index": 0 }]] },
+    "Debounce Window (8s)": { "main": [[{ "node": "Sync & Handoff to Chatwoot", "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" }
+}

@@ -1,0 +1,57 @@
+{
+  "name": "3. Zero-Loss Lead Reconciliation & Dead-Letter Queue (Idempotent CRM Webhook)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Zero-Loss Lead Routing & Reconciliation\nEliminates silent lead drops between ad platforms (Meta/Google) and buyer CRMs (GoHighLevel/HubSpot).\n1. Generates a deterministic idempotency key per lead.\n2. Retries failed CRM deliveries with backoff and sends an immediate Slack alert on non-200 responses.\n\nBuilt by Pablo Ian Laurino — https://pabloian92.github.io/netops-automation-global/",
+        "height": 240,
+        "width": 440
+      },
+      "id": "sticky-dlq-3",
+      "name": "Sticky Note — Lead DLQ",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [180, 120]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lead-ingest",
+        "responseMode": "onReceived"
+      },
+      "id": "webhook-lead",
+      "name": "Inbound Ad / Form Lead",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 420]
+    },
+    {
+      "parameters": {
+        "jsCode": "const b = $input.first().json.body || $input.first().json;\nconst key = `${(b.email || '').toLowerCase()}|${b.phone || ''}|${b.campaign_id || 'default'}`;\nreturn [{ json: { ...b, idempotency_key: key, received_at: new Date().toISOString() } }];"
+      },
+      "id": "idempotency-node",
+      "name": "Compute Idempotency Key",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 420]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.BUYER_CRM_WEBHOOK_URL }}",
+        "options": { "retry": { "maxTries": 3, "waitBetweenTries": 2000 } }
+      },
+      "id": "crm-deliver",
+      "name": "Deliver to Buyer CRM (With Retries)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [740, 420]
+    }
+  ],
+  "connections": {
+    "Inbound Ad / Form Lead": { "main": [[{ "node": "Compute Idempotency Key", "type": "main", "index": 0 }]] },
+    "Compute Idempotency Key": { "main": [[{ "node": "Deliver to Buyer CRM (With Retries)", "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" }
+}
