@@ -1,0 +1,425 @@
+{
+  "name": "Webhook Intake with Durable DLQ and Replay",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Webhook DLQ shield\nSet WEBHOOK_HMAC_SECRET, FORWARD_URL, DLQ_API_URL, TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in n8n. On self-hosted n8n allow the built-in `crypto` module in Code nodes. Configure the webhook to expose its raw body and have the sender sign exactly those bytes. DLQ_API_URL must be a durable, authenticated API with POST /items, GET /items and DELETE /items/{id}. Set HTTP authentication credentials before activation. Acknowledge only after DLQ persistence succeeds; monitor failed executions and the DLQ service itself.",
+        "width": 510,
+        "height": 350
+      },
+      "id": "setup-and-reliability",
+      "name": "Setup and reliability",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -520,
+        -500
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "dlq-intake",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "webhook-intake",
+      "name": "Webhook Intake",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -500,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst body = $json.body ?? {};\nconst raw = $json.rawBody ?? JSON.stringify(body);\nconst supplied = String($json.headers?.['x-signature-sha256'] ?? '').replace(/^sha256=/, '');\nconst secret = $env.WEBHOOK_HMAC_SECRET;\nlet valid = false;\nif (secret && supplied && /^[a-f0-9]{64}$/i.test(supplied)) {\n  const expected = crypto.createHmac('sha256', secret).update(raw).digest('hex');\n  valid = crypto.timingSafeEqual(Buffer.from(expected, 'hex'), Buffer.from(supplied, 'hex'));\n}\nreturn {json: {valid, eventId: String(body.id ?? crypto.createHash('sha256').update(raw).digest('hex')), payload: body, receivedAt: new Date().toISOString()}};",
+        "mode": "runOnceForEachItem"
+      },
+      "id": "hmac-payload-validation",
+      "name": "HMAC Payload Validation",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -260,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "check",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ]
+        }
+      },
+      "id": "signature-valid",
+      "name": "Signature Valid",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        -20,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FORWARD_URL }}",
+        "options": {
+          "timeout": 15000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.payload }}"
+      },
+      "id": "http-forward",
+      "name": "HTTP Forward",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        -100
+      ],
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000
+    },
+    {
+      "parameters": {
+        "jsCode": "const original = $('HMAC Payload Validation').item.json; return {json: {id: original.eventId, payload: original.payload, reason: $json.error?.message ?? (original.valid === false ? 'Invalid signature' : 'Forward failed'), queuedAt: new Date().toISOString()}};",
+        "mode": "runOnceForEachItem"
+      },
+      "id": "prepare-dlq-item",
+      "name": "Prepare DLQ Item",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.DLQ_API_URL + '/items' }}",
+        "options": {
+          "timeout": 15000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}"
+      },
+      "id": "write-durable-dlq",
+      "name": "Write Durable DLQ",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        460,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://api.telegram.org/bot' + $env.TELEGRAM_BOT_TOKEN + '/sendMessage' }}",
+        "options": {
+          "timeout": 15000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {chat_id: $env.TELEGRAM_CHAT_ID, text: 'DLQ item stored: ' + $json.id} }}"
+      },
+      "id": "telegram-dlq-alert",
+      "name": "Telegram DLQ Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        700,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {status: 'accepted'} }}",
+        "options": {
+          "responseCode": 202
+        }
+      },
+      "id": "respond-accepted",
+      "name": "Respond Accepted",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        720,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      },
+      "id": "scheduled-replay",
+      "name": "Scheduled Replay",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -500,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.DLQ_API_URL + '/items?limit=25' }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "read-dlq",
+      "name": "Read DLQ",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -260,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all().flatMap(i => Array.isArray(i.json.items) ? i.json.items : [i.json]); return rows.filter(r => r.id && r.payload).map(r => ({json: r}));",
+        "mode": "runOnceForAllItems"
+      },
+      "id": "replay-items",
+      "name": "Replay Items",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -20,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FORWARD_URL }}",
+        "options": {
+          "timeout": 15000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.payload }}"
+      },
+      "id": "replay-forward",
+      "name": "Replay Forward",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        460
+      ],
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000
+    },
+    {
+      "parameters": {
+        "method": "DELETE",
+        "url": "={{ $env.DLQ_API_URL + '/items/' + encodeURIComponent($('Replay Items').item.json.id) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "acknowledge-dlq",
+      "name": "Acknowledge DLQ",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        460,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Replay API contract\nMake GET /items return one n8n item per queued record with `id` and `payload`, or adjust Replay Items to split your API response. DELETE must acknowledge only a successfully forwarded item. Make the destination idempotent on `eventId` to avoid duplicate side effects on retries.",
+        "width": 500,
+        "height": 220
+      },
+      "id": "replay-contract",
+      "name": "Replay contract",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -270,
+        670
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook Intake": {
+      "main": [
+        [
+          {
+            "node": "HMAC Payload Validation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HMAC Payload Validation": {
+      "main": [
+        [
+          {
+            "node": "Signature Valid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Signature Valid": {
+      "main": [
+        [
+          {
+            "node": "HTTP Forward",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare DLQ Item",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Forward": {
+      "main": [
+        [
+          {
+            "node": "Respond Accepted",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare DLQ Item",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare DLQ Item": {
+      "main": [
+        [
+          {
+            "node": "Write Durable DLQ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Durable DLQ": {
+      "main": [
+        [
+          {
+            "node": "Telegram DLQ Alert",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Respond Accepted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scheduled Replay": {
+      "main": [
+        [
+          {
+            "node": "Read DLQ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read DLQ": {
+      "main": [
+        [
+          {
+            "node": "Replay Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Replay Items": {
+      "main": [
+        [
+          {
+            "node": "Replay Forward",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Replay Forward": {
+      "main": [
+        [
+          {
+            "node": "Acknowledge DLQ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

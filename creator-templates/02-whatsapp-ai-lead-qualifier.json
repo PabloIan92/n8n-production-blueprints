@@ -1,0 +1,344 @@
+{
+  "name": "WhatsApp AI Lead Qualifier with Booking and Handoff",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## WhatsApp lead qualifier\nSet SESSION_API_URL, LLM_API_URL, CALENDAR_API_URL, HANDOFF_API_URL and CRM_API_URL. Assign HTTP credentials for each service. SESSION_API_URL /claim must atomically deduplicate a WhatsApp message ID and return `claimed: true` only once. Verify the WhatsApp webhook signature before production use. Configure LLM_API_URL to return strict JSON: `intent`, `score`, `book`, `summary`. Test both routing branches with synthetic data.",
+        "width": 540,
+        "height": 320
+      },
+      "id": "lead-setup",
+      "name": "Lead setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -520,
+        -470
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "whatsapp-lead",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "whatsapp-cloud-webhook",
+      "name": "WhatsApp Cloud Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -500,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const m = $json.body?.entry?.[0]?.changes?.[0]?.value?.messages?.[0]; return {json: {messageId: m?.id ?? '', from: m?.from ?? '', text: m?.text?.body ?? '', receivedAt: new Date().toISOString()}};",
+        "mode": "runOnceForEachItem"
+      },
+      "id": "normalize-whatsapp-message",
+      "name": "Normalize WhatsApp Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -270,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SESSION_API_URL + '/claim' }}",
+        "options": {
+          "timeout": 15000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {messageId: $json.messageId, from: $json.from, ttlSeconds: 60} }}"
+      },
+      "id": "atomic-session-claim",
+      "name": "Atomic Session Claim",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -40,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "check",
+              "leftValue": "={{ $json.claimed }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ]
+        }
+      },
+      "id": "new-message",
+      "name": "New Message",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        180,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.LLM_API_URL }}",
+        "options": {
+          "timeout": 15000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {text: $('Normalize WhatsApp Message').item.json.text, schema: {intent: 'string', score: 'number', book: 'boolean', summary: 'string'}} }}"
+      },
+      "id": "llm-lead-qualification",
+      "name": "LLM Lead Qualification",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        400,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const q = typeof $json === 'string' ? JSON.parse($json) : $json; if (typeof q.intent !== 'string' || typeof q.score !== 'number' || typeof q.book !== 'boolean' || typeof q.summary !== 'string') throw new Error('Invalid qualification JSON'); return {json: q};",
+        "mode": "runOnceForEachItem"
+      },
+      "id": "validate-qualification",
+      "name": "Validate Qualification",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        630,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "check",
+              "leftValue": "={{ $json.book }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ]
+        }
+      },
+      "id": "book-calendar",
+      "name": "Book Calendar",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        850,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CALENDAR_API_URL + '/bookings' }}",
+        "options": {
+          "timeout": 15000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {from: $('Normalize WhatsApp Message').item.json.from, summary: $('Validate Qualification').item.json.summary} }}"
+      },
+      "id": "calendar-booking",
+      "name": "Calendar Booking",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1070,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.HANDOFF_API_URL + '/leads' }}",
+        "options": {
+          "timeout": 15000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {from: $('Normalize WhatsApp Message').item.json.from, qualification: $('Validate Qualification').item.json} }}"
+      },
+      "id": "human-handoff",
+      "name": "Human Handoff",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1070,
+        30
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CRM_API_URL + '/leads/upsert' }}",
+        "options": {
+          "timeout": 15000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {externalId: $('Normalize WhatsApp Message').item.json.messageId, from: $('Normalize WhatsApp Message').item.json.from, qualification: $('Validate Qualification').item.json} }}"
+      },
+      "id": "crm-http-upsert",
+      "name": "CRM HTTP Upsert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        -100
+      ]
+    }
+  ],
+  "connections": {
+    "WhatsApp Cloud Webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalize WhatsApp Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize WhatsApp Message": {
+      "main": [
+        [
+          {
+            "node": "Atomic Session Claim",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Atomic Session Claim": {
+      "main": [
+        [
+          {
+            "node": "New Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New Message": {
+      "main": [
+        [
+          {
+            "node": "LLM Lead Qualification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM Lead Qualification": {
+      "main": [
+        [
+          {
+            "node": "Validate Qualification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Qualification": {
+      "main": [
+        [
+          {
+            "node": "Book Calendar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Book Calendar": {
+      "main": [
+        [
+          {
+            "node": "Calendar Booking",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Human Handoff",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calendar Booking": {
+      "main": [
+        [
+          {
+            "node": "CRM HTTP Upsert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Human Handoff": {
+      "main": [
+        [
+          {
+            "node": "CRM HTTP Upsert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
