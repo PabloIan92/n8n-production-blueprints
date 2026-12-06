@@ -1,0 +1,44 @@
+name: 'n8n Production Readiness & DLQ Auditor'
+description: 'Audit exported n8n workflow JSON files in CI for unprotected webhooks, missing retries/timeouts, hardcoded secrets, infinite loops, and missing Error Triggers.'
+author: 'PabloIan92'
+branding:
+  icon: 'activity'
+  color: 'orange'
+
+inputs:
+  path:
+    description: 'File or directory containing exported n8n workflow JSON files'
+    required: false
+    default: '.'
+  min-score:
+    description: 'Minimum readiness score (0-100) required to pass CI'
+    required: false
+    default: '70'
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Set up Node.js 20
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20'
+
+    - name: Run n8n Production Readiness Auditor
+      shell: bash
+      env:
+        AUDIT_PATH: ${{ inputs.path }}
+        MIN_SCORE: ${{ inputs.min-score }}
+      run: |
+        set -euo pipefail
+        REPORT_FILE="$(mktemp)"
+        set +e
+        node "${GITHUB_ACTION_PATH}/scripts/audit-n8n-ci.mjs" "${AUDIT_PATH}" | tee "${REPORT_FILE}"
+        EXIT_CODE=${PIPESTATUS[0]}
+        set -e
+        {
+          cat "${REPORT_FILE}"
+          echo ""
+          echo "---"
+          echo "_Audited by [n8n Production Readiness Auditor](https://pabloian92.github.io/n8n-production-blueprints/) · [Webhook DLQ Shield](https://pablian.gumroad.com/l/dtczmd)_"
+        } >> "${GITHUB_STEP_SUMMARY}"
+        exit "${EXIT_CODE}"

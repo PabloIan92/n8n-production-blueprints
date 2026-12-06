@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>n8n Production Readiness &amp; Webhook DLQ Auditor — Free In-Browser Workflow Scanner</title>
+  <meta name="description" content="Drop an exported n8n workflow JSON into your browser. Instantly flag unauthenticated webhooks, missing Dead-Letter Queues, missing retries/timeouts, hardcoded secrets, infinite loops, and estimated monthly lead loss." />
+  <link rel="canonical" href="https://pabloian92.github.io/n8n-production-blueprints/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="n8n Production Readiness &amp; Webhook DLQ Auditor" />
+  <meta property="og:description" content="Before you deploy that n8n workflow, drop its JSON here. Runs 100% locally in your browser with zero uploads." />
+  <meta property="og:url" content="https://pabloian92.github.io/n8n-production-blueprints/" />
+  <meta property="og:image" content="https://pabloian92.github.io/n8n-production-blueprints/og-card.svg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; script-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none';" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "SoftwareApplication",
+        "@id": "https://pabloian92.github.io/n8n-production-blueprints/#app",
+        "name": "n8n Production Readiness & Webhook DLQ Auditor",
+        "applicationCategory": "DeveloperApplication",
+        "applicationSubCategory": "Workflow Reliability Auditing",
+        "operatingSystem": "Any (web browser)",
+        "url": "https://pabloian92.github.io/n8n-production-blueprints/",
+        "codeRepository": "https://github.com/PabloIan92/n8n-production-blueprints",
+        "description": "Zero-upload, client-side n8n workflow JSON scanner that detects unauthenticated webhooks, missing DLQ/idempotency, retry/timeout gaps, hardcoded credentials, and graph cycles.",
+        "isAccessibleForFree": true,
+        "offers": [
+          { "@type": "Offer", "name": "Free Browser Scanner & GitHub Action", "price": "0", "priceCurrency": "USD", "url": "https://pabloian92.github.io/n8n-production-blueprints/" },
+          { "@type": "Offer", "name": "Webhook DLQ Shield Blueprint", "price": "99", "priceCurrency": "USD", "url": "https://pablian.gumroad.com/l/dtczmd" },
+          { "@type": "Offer", "name": "Apify MCP Actor (Pay-Per-Event)", "price": "0.05", "priceCurrency": "USD", "url": "https://apify.com/pabloian92/mcp-n8n-reliability-auditor" }
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Is my n8n workflow JSON uploaded to a server?",
+            "acceptedAnswer": { "@type": "Answer", "text": "No. All JSON parsing, secret detection, and cycle analysis execute 100% locally in your browser with CSP connect-src 'none'." }
+          },
+          {
+            "@type": "Question",
+            "name": "Why do n8n webhooks silently lose leads in production?",
+            "acceptedAnswer": { "@type": "Answer", "text": "When a webhook returns HTTP 200 immediately (onReceived) and a downstream CRM or AI API returns 429 or 502 without retryOnFail, idempotency keys, or a Dead-Letter Queue, the upstream sender thinks delivery succeeded while the lead disappears." }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="#scanner">
+        <span class="brand-mark" aria-hidden="true">n8</span>
+        <span>n8n Production Readiness Auditor</span>
+      </a>
+      <span class="trust-badge">100% Local Browser Scan · Zero Upload</span>
+      <nav class="primary-nav" aria-label="Primary navigation">
+        <a href="#scanner">Scanner</a>
+        <a href="#roi">Lead-Loss Calculator</a>
+        <a href="#github-action">GitHub Action</a>
+        <a href="#offers" class="nav-cta">Webhook DLQ Shield</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page-main">
+    <section class="page-intro">
+      <p class="eyebrow">Static n8n Workflow Reliability &amp; Webhook DLQ Instrument</p>
+      <h1>Before you deploy that n8n workflow, drop its JSON here.</h1>
+      <p>Checks 9 production failure modes locally in your browser (<code>connect-src 'none'</code>): unauthenticated webhooks, missing DLQ/idempotency, retry &amp; timeout gaps, hardcoded secrets, infinite loops, and silent Error Trigger blackouts.</p>
+    </section>
+
+    <section id="scanner" class="workbench" aria-label="n8n Workflow Audit Workbench">
+      <div class="panel">
+        <div class="panel-heading">
+          <div>
+            <h2>1. Exported n8n Workflow JSON</h2>
+            <p>In n8n: menu → Download JSON, then drop it below.</p>
+          </div>
+          <span id="input-mode-badge" class="local-label">Sample Mode</span>
+        </div>
+        <div class="panel-body">
+          <label id="json-dropzone" class="dropzone" for="json-file-input">
+            <strong>Drop an exported n8n <code>.json</code> file here or click to load locally</strong>
+            <span>Processed exclusively inside your browser memory</span>
+            <input id="json-file-input" type="file" accept=".json,application/json" hidden />
+          </label>
+
+          <textarea id="json-input" class="json-editor" spellcheck="false" aria-label="Paste exported n8n workflow JSON"></textarea>
+
+          <div class="sample-row">
+            <span class="sample-label">Load fixture:</span>
+            <button type="button" class="btn-secondary sample-btn" data-sample="leakyWebhookCrm">Leaky Stripe/CRM Webhook</button>
+            <button type="button" class="btn-secondary sample-btn" data-sample="fragileAiAgent">Fragile AI Qualifier</button>
+            <button type="button" class="btn-secondary sample-btn" data-sample="hardenedDlqWorkflow">Hardened DLQ (A+)</button>
+          </div>
+
+          <div class="action-row">
+            <button type="button" id="run-audit-btn" class="btn-primary">Audit Workflow Locally</button>
+            <button type="button" id="clear-json-btn" class="btn-secondary">Clear</button>
+            <span id="status-msg" class="node-tag" aria-live="polite"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel" aria-live="polite">
+        <div class="panel-heading">
+          <div>
+            <h2 id="workflow-title">2. Production Readiness Verdict</h2>
+            <p>Deterministic reliability &amp; security checks across nodes, graph edges, and settings.</p>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div id="parse-error" class="error-alert" hidden></div>
+
+          <div class="score-row">
+            <div id="score-box" class="score-box tone-critical">
+              <span id="score-num" class="score-num">--</span>
+              <span id="score-grade" class="score-grade">--</span>
+            </div>
+            <div class="metrics-grid">
+              <div class="metric-cell crit"><span>Critical</span><strong id="m-crit">0</strong></div>
+              <div class="metric-cell high"><span>High</span><strong id="m-high">0</strong></div>
+              <div class="metric-cell"><span>Medium</span><strong id="m-med">0</strong></div>
+              <div class="metric-cell pass"><span>Nodes</span><strong id="m-nodes">0</strong></div>
+            </div>
+          </div>
+
+          <div id="node-inventory" class="node-inventory" aria-label="Scanned nodes inventory"></div>
+
+          <div class="filter-bar">
+            <div class="filter-pills">
+              <button type="button" class="filter-btn is-active" data-filter="ALL">All</button>
+              <button type="button" class="filter-btn" data-filter="CRITICAL">Critical</button>
+              <button type="button" class="filter-btn" data-filter="HIGH">High</button>
+              <button type="button" class="filter-btn" data-filter="MEDIUM">Medium</button>
+            </div>
+            <div class="export-row">
+              <button type="button" id="copy-dlq-btn" class="btn-secondary">Copy DLQ Node JSON</button>
+              <button type="button" id="export-md-btn" class="btn-secondary">Export MD</button>
+              <button type="button" id="export-json-btn" class="btn-secondary">Export JSON</button>
+            </div>
+          </div>
+
+          <div id="finding-list" class="finding-list"></div>
+
+          <div class="limitations-box">
+            <strong>Static Scanner Scope &amp; Limitations:</strong>
+            <ul id="limitations-list"></ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="roi" class="section-block">
+      <div class="panel">
+        <div class="panel-heading">
+          <div>
+            <h2>Silent Lead-Loss &amp; Webhook Failure Exposure Estimator</h2>
+            <p>Adjust your real monthly volume to estimate revenue exposed when webhooks fail without a Dead-Letter Queue.</p>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="roi-grid">
+            <div class="roi-field">
+              <label for="roi-leads">Monthly Webhook Events / Leads</label>
+              <input id="roi-leads" type="number" min="0" step="50" value="1200" />
+            </div>
+            <div class="roi-field">
+              <label for="roi-deal">Average Deal / Order Value (USD)</label>
+              <input id="roi-deal" type="number" min="0" step="25" value="250" />
+            </div>
+            <div class="roi-field">
+              <label for="roi-conv">Lead-to-Paid Conversion Rate (%)</label>
+              <input id="roi-conv" type="number" min="0" max="100" step="1" value="8" />
+            </div>
+            <div class="roi-output">
+              <span>Estimated Monthly Revenue at Risk</span>
+              <strong id="roi-dollars">$0 / mo</strong>
+              <small id="roi-note">Based on current workflow readiness score.</small>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="github-action" class="section-block">
+      <p class="eyebrow">Automated Pull Request Quality Gate</p>
+      <h2>Lint exported n8n workflows in GitHub Actions</h2>
+      <p class="section-sub">Catch missing retries, leaked API keys, and infinite loops before merging client automations.</p>
+      <div class="ci-grid">
+        <div class="panel">
+          <div class="panel-heading">
+            <div>
+              <h3>.github/workflows/n8n-readiness-guard.yml</h3>
+              <p>Zero npm install required · writes full Markdown table to Job Summary</p>
+            </div>
+            <button type="button" id="copy-ci-btn" class="btn-secondary">Copy YAML</button>
+          </div>
+          <div class="panel-body">
+            <pre id="ci-yaml-block" class="code-block">name: n8n Production Readiness Gate
+on:
+  pull_request:
+    paths:
+      - 'workflows/**/*.json'
+
+jobs:
+  audit-n8n:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: PabloIan92/n8n-production-blueprints@v1
+        with:
+          path: './workflows'
+          min-score: '80'</pre>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-heading">
+            <div>
+              <h3>Agentic MCP Integration (Cursor / Claude)</h3>
+              <p>Run automated workflow audits from AI coding agents via Apify Store</p>
+            </div>
+          </div>
+          <div class="panel-body">
+            <p class="section-sub">Prefer automated API / MCP calls across hundreds of client workflows? Call our hosted Pay-Per-Event Apify Actors (<code>$0.05/audit</code>).</p>
+            <div class="cta-stack">
+              <a class="cta-link" href="https://apify.com/pabloian92/mcp-n8n-reliability-auditor" target="_blank" rel="noopener noreferrer">Open n8n Reliability MCP Actor →</a>
+              <a class="cta-link" href="https://apify.com/pabloian92/mcp-webhook-endpoint-auditor" target="_blank" rel="noopener noreferrer">Open Live Webhook Endpoint Auditor MCP →</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="offers" class="section-block">
+      <p class="eyebrow">Zero-Loss Webhook Infrastructure</p>
+      <h2>Fix silent webhook drops permanently</h2>
+      <p class="section-sub">Keep using this scanner for free. When you want a battle-tested FastAPI + SQLite WAL Dead-Letter Queue &amp; replay engine in front of n8n, choose a tier below.</p>
+      <div class="offer-grid">
+        <article class="offer-card">
+          <span class="offer-tag">Open Source · Free</span>
+          <h3>Browser Scanner &amp; Blueprints</h3>
+          <p class="offer-price">$0 <small>/ forever</small></p>
+          <ul class="offer-list">
+            <li>9 static n8n reliability &amp; security rules</li>
+            <li>100% browser-local privacy + DLQ starter JSON</li>
+            <li>Composite GitHub Action + reference n8n templates</li>
+          </ul>
+          <a class="cta-link" href="https://github.com/PabloIan92/n8n-production-blueprints" target="_blank" rel="noopener noreferrer">View GitHub Repository</a>
+        </article>
+
+        <article class="offer-card is-featured">
+          <span class="offer-tag">Production Blueprint · Gumroad</span>
+          <h3>Webhook DLQ Shield</h3>
+          <p class="offer-price">$99 <small>blueprint / $499 DFY</small></p>
+          <ul class="offer-list">
+            <li>FastAPI + SQLite WAL ingestion buffer in front of n8n / HighLevel</li>
+            <li>SHA-256 idempotency deduplication (zero duplicate CRM leads)</li>
+            <li>Exponential backoff replay daemon + Telegram/Slack failure alerts</li>
+            <li>Optional 72-hour Done-For-You deployment tier ($499)</li>
+          </ul>
+          <a class="cta-link primary" href="https://pablian.gumroad.com/l/dtczmd?utm_source=n8n-auditor-web&amp;utm_medium=plg" target="_blank" rel="noopener noreferrer">Get Webhook DLQ Shield ($99) →</a>
+        </article>
+
+        <article class="offer-card">
+          <span class="offer-tag">Pay-Per-Event MCP · Apify</span>
+          <h3>n8n Reliability MCP Actor</h3>
+          <p class="offer-price">$0.05 <small>/ audit</small></p>
+          <ul class="offer-list">
+            <li>Plug into Cursor, Claude Desktop, or agency QA pipelines</li>
+            <li>Programmatic JSON reliability scoring &amp; remediation output</li>
+            <li>Zero monthly subscription — pay strictly per audit</li>
+          </ul>
+          <a class="cta-link" href="https://apify.com/pabloian92/mcp-n8n-reliability-auditor" target="_blank" rel="noopener noreferrer">Run on Apify Store →</a>
+        </article>
+      </div>
+    </section>
+
+    <section class="section-block">
+      <p class="eyebrow">Production Architecture Notes</p>
+      <h2>3 patterns that separate fragile demos from production n8n</h2>
+      <div class="guide-grid">
+        <article class="guide-card">
+          <h3>1. Buffer webhooks before returning 200</h3>
+          <p>Stripe, Meta, and HighLevel stop retrying the instant your webhook responds <code>200 OK</code>. Persist raw payloads + SHA-256 hash into a durable SQLite/Redis DLQ before downstream CRM calls.</p>
+        </article>
+        <article class="guide-card">
+          <h3>2. Always set retryOnFail + explicit timeouts</h3>
+          <p>Every external <code>httpRequest</code> node needs both bounded retries (3 tries, 2s backoff) and a strict timeout (8–15s) so one slow third-party API cannot freeze your entire n8n worker pool.</p>
+        </article>
+        <article class="guide-card">
+          <h3>3. Never deploy without an Error Workflow</h3>
+          <p>Attach a dedicated Error Workflow in n8n Settings and keep <code>saveDataErrorExecution: all</code> so you get immediate Telegram/Slack alerts with replayable payloads on any crash.</p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>n8n Production Readiness Auditor · Built by <a href="https://github.com/PabloIan92" target="_blank" rel="noopener noreferrer">PabloIan92</a></span>
+      <span>Also see: <a href="https://pabloian92.github.io/supabase-rls-auditor/">Supabase RLS Guard (In-Browser SQL Auditor)</a></span>
+    </div>
+  </footer>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
