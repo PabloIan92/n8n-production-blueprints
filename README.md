@@ -2,9 +2,9 @@
 
 Catch silent lead loss before it hits production. Drop any exported n8n workflow JSON into our zero-upload browser scanner or GitHub Action CI gate to detect unauthenticated webhooks, missing Dead-Letter Queues (DLQ), retry/timeout gaps, hardcoded secrets, and infinite graph loops in under 1 second. Built for automation engineers, agencies, and DevOps teams running mission-critical n8n pipelines.
 
-- **Try Now (100% In-Browser n8n Auditor, Zero Upload):** [https://pabloian92.github.io/n8n-production-blueprints/](https://pabloian92.github.io/n8n-production-blueprints/)
-- **Production FastAPI DLQ Upgrade (`$99` Blueprint / `$499` 72h DFY):** [https://pablian.gumroad.com/l/dtczmd](https://pablian.gumroad.com/l/dtczmd)
-- **Hosted Apify MCP Auditor (`$0.05/audit`):** [https://apify.com/pabloian92/mcp-n8n-reliability-auditor](https://apify.com/pabloian92/mcp-n8n-reliability-auditor)
+- **Try Now (100% In-Browser n8n Auditor, Zero Upload):** [https://pabloian92.github.io/n8n-production-blueprints/](https://pabloian92.github.io/n8n-production-blueprints/?utm_source=github&utm_medium=readme&utm_campaign=n8n-blueprints-cro)
+- **Production FastAPI DLQ Upgrade (`$99` Blueprint / `$499` 72h DFY):** [https://pablian.gumroad.com/l/dtczmd](https://pablian.gumroad.com/l/dtczmd?utm_source=github&utm_medium=readme&utm_campaign=n8n-blueprints-cro)
+- **Hosted Apify MCP Auditor (`$0.05/audit`):** [https://apify.com/pabloian92/mcp-n8n-reliability-auditor](https://apify.com/pabloian92/mcp-n8n-reliability-auditor?utm_source=github&utm_medium=readme&utm_campaign=n8n-blueprints-cro)
 
 ## Quickstart: Run the CI Gate or Local Audit in 30 Seconds
 
@@ -54,10 +54,10 @@ The browser scanner, GitHub Action, and 3 core templates in this repo are **100%
 | Option | Best For | Pricing |
 | :--- | :--- | :--- |
 | **Browser Auditor & GitHub Action (`@v1`)** | Local workflow checks & PR CI gates (9 deterministic rules) | **Free (`$0`)** · MIT License |
-| **[n8n AI & Revenue 12-Workflow Pack](https://pablian.gumroad.com/l/zvzqmv)** | 12 hardened n8n v1 templates (lead gen, e-commerce, RAG, DevOps) | **`$39` one-time** · MIT License |
-| **[Webhook DLQ Shield](https://pablian.gumroad.com/l/dtczmd)** | FastAPI + SQLite WAL webhook intake, SHA-256 dedupe & replay | **`$99` Blueprint** / **`$499` 72h DFY** |
-| **[Apify MCP n8n Reliability Auditor](https://apify.com/pabloian92/mcp-n8n-reliability-auditor)** | Automated audits inside Cursor, Claude & Windsurf | **`$0.05/audit`** Pay-Per-Event (`$0` on errors) |
-| **[Apify MCP Webhook Endpoint Auditor](https://apify.com/pabloian92/mcp-webhook-endpoint-auditor)** | Live webhook TLS, latency & retry-header validation | **`$0.03/audit`** Pay-Per-Event |
+| **[n8n AI & Revenue 12-Workflow Pack](https://pablian.gumroad.com/l/zvzqmv?utm_source=github&utm_medium=readme&utm_campaign=n8n-blueprints-cro)** | 12 hardened n8n v1 templates (lead gen, e-commerce, RAG, DevOps) | **`$39` one-time** · MIT License |
+| **[Webhook DLQ Shield](https://pablian.gumroad.com/l/dtczmd?utm_source=github&utm_medium=readme&utm_campaign=n8n-blueprints-cro)** | FastAPI + SQLite WAL webhook intake, SHA-256 dedupe & replay | **`$99` Blueprint** / **`$499` 72h DFY** |
+| **[Apify MCP n8n Reliability Auditor](https://apify.com/pabloian92/mcp-n8n-reliability-auditor?utm_source=github&utm_medium=readme&utm_campaign=n8n-blueprints-cro)** | Automated audits inside Cursor, Claude & Windsurf | **`$0.05/audit`** Pay-Per-Event (`$0` on errors) |
+| **[Apify MCP Webhook Endpoint Auditor](https://apify.com/pabloian92/mcp-webhook-endpoint-auditor?utm_source=github&utm_medium=readme&utm_campaign=n8n-blueprints-cro)** | Live webhook TLS, latency & retry-header validation | **`$0.03/audit`** Pay-Per-Event |
 
 ## Security, Privacy & Trust Guarantees
 
